@@ -1,0 +1,19 @@
+# SwiftPM & Xcode
+.build/
+.swiftpm/
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+
+# Build outputs
+dist/
+*.dmg
+*.app
+*.iconset
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
