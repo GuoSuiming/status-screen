@@ -99,7 +99,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             parts.append("M:\(Int(snap.memory.usedPercent.rounded())):\(snap.memory.pressure.rawValue)")
         }
         if s.showDisk {
-            parts.append("D:\(Int(snap.disk.primaryUsedPercent.rounded()))")
+            let r = MenuBarRenderer.compactMenuSpeed(snap.disk.readBytesPerSec)
+            let w = MenuBarRenderer.compactMenuSpeed(snap.disk.writeBytesPerSec)
+            parts.append("D:\(r)/\(w)")
         }
         if s.showTemperature {
             let t = snap.thermal.cpuMaxCelsius > 1 ? snap.thermal.cpuMaxCelsius : snap.thermal.cpuAvgCelsius

@@ -27,7 +27,7 @@ public final class MonitorSettings: ObservableObject {
             "ss.showCPU": true,
             "ss.showGPU": true,
             "ss.showMemory": true,
-            "ss.showDisk": false,
+            "ss.showDiskIO": true,
             "ss.showTemperature": true,
             "ss.useFahrenheit": false,
             "ss.refreshInterval": 2.0,
@@ -38,7 +38,7 @@ public final class MonitorSettings: ObservableObject {
         self.showCPU = defaults.bool(forKey: "ss.showCPU")
         self.showGPU = defaults.bool(forKey: "ss.showGPU")
         self.showMemory = defaults.bool(forKey: "ss.showMemory")
-        self.showDisk = defaults.bool(forKey: "ss.showDisk")
+        self.showDisk = defaults.bool(forKey: "ss.showDiskIO")
         self.showTemperature = defaults.bool(forKey: "ss.showTemperature")
         self.useFahrenheit = defaults.bool(forKey: "ss.useFahrenheit")
         let interval = defaults.double(forKey: "ss.refreshInterval")
@@ -51,7 +51,7 @@ public final class MonitorSettings: ObservableObject {
         defaults.set(showCPU, forKey: "ss.showCPU")
         defaults.set(showGPU, forKey: "ss.showGPU")
         defaults.set(showMemory, forKey: "ss.showMemory")
-        defaults.set(showDisk, forKey: "ss.showDisk")
+        defaults.set(showDisk, forKey: "ss.showDiskIO")
         defaults.set(showTemperature, forKey: "ss.showTemperature")
         defaults.set(useFahrenheit, forKey: "ss.useFahrenheit")
         defaults.set(refreshInterval, forKey: "ss.refreshInterval")
@@ -145,7 +145,7 @@ private final class BackgroundTelemetrySampler: @unchecked Sendable {
             if plan.fullDetail {
                 disk = self.diskCollector.collect()
             } else if plan.needDiskQuick {
-                disk = self.diskCollector.collectQuickRootVolume()
+                disk = self.diskCollector.collectQuickIO()
             } else {
                 disk = nil
             }

@@ -26,8 +26,8 @@ struct SettingsView: View {
                     Toggle(L10n.settingsShowCPU, isOn: $settings.showCPU)
                     Toggle(L10n.settingsShowGPU, isOn: $settings.showGPU)
                     Toggle(L10n.settingsShowMem, isOn: $settings.showMemory)
-                    Toggle(L10n.settingsShowDisk, isOn: $settings.showDisk)
                     Toggle(L10n.settingsShowTemp, isOn: $settings.showTemperature)
+                    Toggle(L10n.settingsShowDisk, isOn: $settings.showDisk)
                 }
                 .toggleStyle(.switch)
                 .controlSize(.small)

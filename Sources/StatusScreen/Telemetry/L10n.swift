@@ -81,7 +81,7 @@ public enum L10n {
     static var settingsShowCPU: String { t("CPU 占用百分比", "CPU Usage (%)") }
     static var settingsShowGPU: String { t("GPU 占用百分比", "GPU Usage (%)") }
     static var settingsShowMem: String { t("内存占用百分比", "Memory Usage (%)") }
-    static var settingsShowDisk: String { t("硬盘占用百分比 (SSD)", "Disk Usage (SSD %)") }
+    static var settingsShowDisk: String { t("硬盘读写速率 (R/W)", "Disk Read / Write (R/W)") }
     static var settingsShowTemp: String { t("核心温度", "Core Temperature") }
     static var settingsPowerSection: String { t("低功耗与采样", "LOW POWER & SAMPLING") }
     static var settingsRefreshRate: String { t("刷新频率", "Refresh Rate") }

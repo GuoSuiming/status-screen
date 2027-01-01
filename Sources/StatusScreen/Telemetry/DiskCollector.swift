@@ -8,36 +8,32 @@ final class DiskCollector {
     private var cachedVolumes: [VolumeInfo] = []
     private var volumeTick: Int = 0
 
-    /// Ultra-lightweight root volume usage check (only used when menu bar SSD toggle is enabled while closed).
-    func collectQuickRootVolume() -> DiskMetrics {
+    /// Ultra-lightweight Disk Read/Write throughput check (for compact R/W menu bar slot when closed).
+    func collectQuickIO() -> DiskMetrics {
         var m = DiskMetrics()
-        let url = URL(fileURLWithPath: "/")
-        let keys: Set<URLResourceKey> = [
-            .volumeNameKey,
-            .volumeTotalCapacityKey,
-            .volumeAvailableCapacityForImportantUsageKey,
-            .volumeAvailableCapacityKey
-        ]
-        if let vals = try? url.resourceValues(forKeys: keys),
-           let total = vals.volumeTotalCapacity, total > 0 {
-            let avail: UInt64
-            if let imp = vals.volumeAvailableCapacityForImportantUsage, imp >= 0 {
-                avail = UInt64(imp)
-            } else if let std = vals.volumeAvailableCapacity, std >= 0 {
-                avail = UInt64(std)
-            } else {
-                avail = 0
-            }
-            let name = vals.volumeName ?? "Macintosh HD"
-            m.volumes = [VolumeInfo(id: "/", name: name, mountPath: "/", totalBytes: UInt64(total), availableBytes: avail, isInternal: true)]
-        }
+        let (r, w) = sampleIOBlockStats()
+        m.readBytesPerSec = r
+        m.writeBytesPerSec = w
+        m.volumes = cachedVolumes
         return m
     }
 
     func collect() -> DiskMetrics {
         var m = DiskMetrics()
+        let (r, w) = sampleIOBlockStats()
+        m.readBytesPerSec = r
+        m.writeBytesPerSec = w
 
-        // 1. Lean IOBlockStorageDriver Statistics lookup (only fetches "Statistics" property, not full registry!)
+        // Refresh mounted volumes every 5 ticks (or first tick) to keep filesystem overhead minimal
+        volumeTick += 1
+        if cachedVolumes.isEmpty || volumeTick % 5 == 0 {
+            cachedVolumes = readMountedVolumes()
+        }
+        m.volumes = cachedVolumes
+        return m
+    }
+
+    private func sampleIOBlockStats() -> (readPerSec: Double, writePerSec: Double) {
         var totalRead: UInt64 = 0
         var totalWrite: UInt64 = 0
 
@@ -63,26 +59,21 @@ final class DiskCollector {
         }
 
         let now = Date()
+        var readRate: Double = 0
+        var writeRate: Double = 0
         if let prevR = prevReadBytes, let prevW = prevWriteBytes, let prevT = prevTimestamp {
             let dt = now.timeIntervalSince(prevT)
             if dt > 0.05 {
                 let dr = totalRead >= prevR ? Double(totalRead - prevR) : 0
                 let dw = totalWrite >= prevW ? Double(totalWrite - prevW) : 0
-                m.readBytesPerSec = dr / dt
-                m.writeBytesPerSec = dw / dt
+                readRate = dr / dt
+                writeRate = dw / dt
             }
         }
         prevReadBytes = totalRead
         prevWriteBytes = totalWrite
         prevTimestamp = now
-
-        // 2. Refresh mounted volumes every 5 ticks (or first tick) to keep filesystem overhead minimal
-        volumeTick += 1
-        if cachedVolumes.isEmpty || volumeTick % 5 == 0 {
-            cachedVolumes = readMountedVolumes()
-        }
-        m.volumes = cachedVolumes
-        return m
+        return (readRate, writeRate)
     }
 
     private func readMountedVolumes() -> [VolumeInfo] {

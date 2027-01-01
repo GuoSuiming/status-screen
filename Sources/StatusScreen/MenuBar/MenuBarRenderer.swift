@@ -10,9 +10,16 @@ final class MenuBarRenderer {
     private let height: CGFloat = 22.0
     private let labelFont = NSFont.systemFont(ofSize: 7.5, weight: .semibold)
     private let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .semibold)
+    private let ioTagFont = NSFont.systemFont(ofSize: 8.2, weight: .bold)
+    private let ioValueFont = NSFont.monospacedDigitSystemFont(ofSize: 8.8, weight: .semibold)
     private let centerPara: NSParagraphStyle = {
         let p = NSMutableParagraphStyle()
         p.alignment = .center
+        return p
+    }()
+    private let rightPara: NSParagraphStyle = {
+        let p = NSMutableParagraphStyle()
+        p.alignment = .right
         return p
     }()
 
@@ -30,6 +37,9 @@ final class MenuBarRenderer {
 
         let redAlert = NSColor(calibratedRed: 0.95, green: 0.28, blue: 0.30, alpha: 1.0)
         let amberWarn = NSColor(calibratedRed: 1.0, green: 0.65, blue: 0.18, alpha: 1.0)
+        let cyanRead = isDarkMenuBar
+            ? NSColor(calibratedRed: 0.22, green: 0.78, blue: 1.0, alpha: 1.0)
+            : NSColor(calibratedRed: 0.04, green: 0.50, blue: 0.90, alpha: 1.0)
         let violetGPU = isDarkMenuBar
             ? NSColor(calibratedRed: 0.56, green: 0.45, blue: 1.0, alpha: 1.0)
             : NSColor(calibratedRed: 0.42, green: 0.28, blue: 0.88, alpha: 1.0)
@@ -101,27 +111,7 @@ final class MenuBarRenderer {
             })
         }
 
-        // 4. SSD (Optional, toggleable in Settings)
-        if settings.showDisk {
-            let textW: CGFloat = 28
-            let diskPct = snapshot.disk.primaryUsedPercent
-            let diskStr = String(format: "%2.0f%%", diskPct)
-            let diskColor = diskPct >= 92 ? redAlert : (diskPct >= 82 ? amberWarn : primaryText)
-            segments.append(Segment(tab: .disks, width: textW) { x in
-                self.drawStacked(
-                    top: "SSD",
-                    bottom: diskStr,
-                    x: x,
-                    width: textW,
-                    topColor: secondaryText,
-                    bottomColor: diskColor,
-                    labelFont: labelFont,
-                    valueFont: valueFont
-                )
-            })
-        }
-
-        // 5. TMP (°C)
+        // 4. TMP (°C)
         if settings.showTemperature {
             let tempW: CGFloat = 33
             let cpuTemp = snapshot.thermal.cpuMaxCelsius > 1 ? snapshot.thermal.cpuMaxCelsius : snapshot.thermal.cpuAvgCelsius
@@ -137,6 +127,29 @@ final class MenuBarRenderer {
                     bottomColor: tempColor,
                     labelFont: labelFont,
                     valueFont: valueFont
+                )
+            })
+        }
+
+        // 5. Disk Read / Write compact single-slot widget (top = Read, bottom = Write, after TMP)
+        if settings.showDisk {
+            let slotW: CGFloat = 41
+            let readVal = snapshot.disk.readBytesPerSec
+            let writeVal = snapshot.disk.writeBytesPerSec
+            let readStr = Self.compactMenuSpeed(readVal)
+            let writeStr = Self.compactMenuSpeed(writeVal)
+            segments.append(Segment(tab: .disks, width: slotW) { x in
+                self.drawDiskRWSlot(
+                    x: x,
+                    width: slotW,
+                    readText: readStr,
+                    writeText: writeStr,
+                    readActive: readVal >= 1024 * 1024,
+                    writeActive: writeVal >= 1024 * 1024,
+                    readColor: cyanRead,
+                    writeColor: redAlert,
+                    primaryColor: primaryText,
+                    secondaryColor: secondaryText
                 )
             })
         }
@@ -205,5 +218,67 @@ final class MenuBarRenderer {
         ]
         (top as NSString).draw(in: CGRect(x: x, y: 12.2, width: width, height: 9.2), withAttributes: topAttrs)
         (bottom as NSString).draw(in: CGRect(x: x, y: 0.4, width: width, height: 12.5), withAttributes: botAttrs)
+    }
+
+    private func drawDiskRWSlot(
+        x: CGFloat,
+        width: CGFloat,
+        readText: String,
+        writeText: String,
+        readActive: Bool,
+        writeActive: Bool,
+        readColor: NSColor,
+        writeColor: NSColor,
+        primaryColor: NSColor,
+        secondaryColor: NSColor
+    ) {
+        let tagW: CGFloat = 9.5
+        let valX = x + tagW
+        let valW = width - tagW
+
+        let rTagAttrs: [NSAttributedString.Key: Any] = [
+            .font: ioTagFont,
+            .foregroundColor: readColor
+        ]
+        let wTagAttrs: [NSAttributedString.Key: Any] = [
+            .font: ioTagFont,
+            .foregroundColor: writeColor
+        ]
+        let rValAttrs: [NSAttributedString.Key: Any] = [
+            .font: ioValueFont,
+            .foregroundColor: readActive ? readColor : (readText == "0K" ? secondaryColor : primaryColor),
+            .paragraphStyle: rightPara
+        ]
+        let wValAttrs: [NSAttributedString.Key: Any] = [
+            .font: ioValueFont,
+            .foregroundColor: writeActive ? writeColor : (writeText == "0K" ? secondaryColor : primaryColor),
+            .paragraphStyle: rightPara
+        ]
+
+        // Top row: Read (R)
+        ("R" as NSString).draw(in: CGRect(x: x, y: 10.6, width: tagW, height: 10.6), withAttributes: rTagAttrs)
+        (readText as NSString).draw(in: CGRect(x: valX, y: 10.5, width: valW, height: 10.8), withAttributes: rValAttrs)
+
+        // Bottom row: Write (W)
+        ("W" as NSString).draw(in: CGRect(x: x, y: 0.6, width: tagW, height: 10.6), withAttributes: wTagAttrs)
+        (writeText as NSString).draw(in: CGRect(x: valX, y: 0.5, width: valW, height: 10.8), withAttributes: wValAttrs)
+    }
+
+    static func compactMenuSpeed(_ bytesPerSec: Double) -> String {
+        let v = max(0, bytesPerSec)
+        let gb = 1024.0 * 1024.0 * 1024.0
+        let mb = 1024.0 * 1024.0
+        let kb = 1024.0
+        if v >= gb {
+            return String(format: "%.1fG", v / gb)
+        } else if v >= mb {
+            if v >= 100 * mb {
+                return String(format: "%.0fM", v / mb)
+            }
+            return String(format: "%.1fM", v / mb)
+        } else if v >= kb {
+            return String(format: "%.0fK", v / kb)
+        }
+        return "0K"
     }
 }
