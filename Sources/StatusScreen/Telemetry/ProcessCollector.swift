@@ -2,24 +2,31 @@ import Foundation
 import CSMCBridge
 
 final class ProcessCollector {
-    private var prevCPUTimeNs: [Int32: UInt64] = [:]
+    private struct PrevSample {
+        let cpuNs: UInt64
+        let diskRead: UInt64
+        let diskWrite: UInt64
+    }
+
+    private var prevSamples: [Int32: PrevSample] = [:]
     private var prevTimestamp: Date?
     private let maxProcs = 2048
 
-    func collect(topLimit: Int = 10) -> (topCPU: [ProcessMetric], topMemory: [ProcessMetric]) {
+    func collect(topLimit: Int = 8) -> (topCPU: [ProcessMetric], topMemory: [ProcessMetric], topDisk: [ProcessMetric]) {
         var buffer = [ProcRawSample](repeating: ProcRawSample(), count: maxProcs)
         let count = Int(proc_bridge_sample(&buffer, Int32(maxProcs)))
-        guard count > 0 else { return ([], []) }
+        guard count > 0 else { return ([], [], []) }
 
         let now = Date()
-        let dtNs: Double
+        let dtSec: Double
         if let prevT = prevTimestamp {
-            dtNs = max(0.05, now.timeIntervalSince(prevT)) * 1_000_000_000.0
+            dtSec = max(0.05, now.timeIntervalSince(prevT))
         } else {
-            dtNs = 0
+            dtSec = 0
         }
+        let dtNs = dtSec * 1_000_000_000.0
 
-        var nextMap: [Int32: UInt64] = [:]
+        var nextMap: [Int32: PrevSample] = [:]
         nextMap.reserveCapacity(count)
 
         var metrics: [ProcessMetric] = []
@@ -28,13 +35,25 @@ final class ProcessCollector {
         for i in 0..<count {
             let item = buffer[i]
             let pid = item.pid
-            nextMap[pid] = item.totalTimeNs
+            nextMap[pid] = PrevSample(
+                cpuNs: item.totalTimeNs,
+                diskRead: item.diskReadBytes,
+                diskWrite: item.diskWriteBytes
+            )
 
             var cpuPct: Double = 0
-            if dtNs > 0, let prevNs = prevCPUTimeNs[pid], item.totalTimeNs >= prevNs {
-                let deltaNs = Double(item.totalTimeNs - prevNs)
-                // Activity Monitor style: 100% = 1 full core
-                cpuPct = (deltaNs / dtNs) * 100.0
+            var readRate: Double = 0
+            var writeRate: Double = 0
+            if dtSec > 0, let prev = prevSamples[pid] {
+                if item.totalTimeNs >= prev.cpuNs {
+                    cpuPct = (Double(item.totalTimeNs - prev.cpuNs) / dtNs) * 100.0
+                }
+                if item.diskReadBytes >= prev.diskRead {
+                    readRate = Double(item.diskReadBytes - prev.diskRead) / dtSec
+                }
+                if item.diskWriteBytes >= prev.diskWrite {
+                    writeRate = Double(item.diskWriteBytes - prev.diskWrite) / dtSec
+                }
             }
 
             let name = withUnsafeBytes(of: item.name) { raw -> String in
@@ -46,11 +65,13 @@ final class ProcessCollector {
                 id: pid,
                 name: name.isEmpty ? "PID \(pid)" : name,
                 cpuPercent: cpuPct,
-                memoryBytes: item.residentBytes
+                memoryBytes: item.residentBytes,
+                diskReadBytesPerSec: readRate,
+                diskWriteBytesPerSec: writeRate
             ))
         }
 
-        prevCPUTimeNs = nextMap
+        prevSamples = nextMap
         prevTimestamp = now
 
         let topCPU = metrics
@@ -66,6 +87,11 @@ final class ProcessCollector {
             .sorted { $0.memoryBytes > $1.memoryBytes }
             .prefix(topLimit)
 
-        return (Array(topCPU), Array(topMem))
+        let activeDisk = metrics
+            .filter { ($0.diskReadBytesPerSec + $0.diskWriteBytesPerSec) >= 512 }
+            .sorted { ($0.diskReadBytesPerSec + $0.diskWriteBytesPerSec) > ($1.diskReadBytesPerSec + $1.diskWriteBytesPerSec) }
+            .prefix(topLimit)
+
+        return (Array(topCPU), Array(topMem), Array(activeDisk))
     }
 }

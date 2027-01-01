@@ -2,7 +2,7 @@
 
 # StatusScreen
 
-**一款专为 Apple Silicon 打造的超轻量、低功耗原生 macOS 菜单栏监控工具，聚焦 CPU、GPU、内存与温度。**
+**一款专为 Apple Silicon 打造的超轻量、低功耗原生 macOS 菜单栏监控工具，聚焦 CPU、GPU、内存、硬盘与温度。**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -25,13 +25,15 @@
 
 **StatusScreen** 基于纯原生 **Swift + SwiftUI + AppKit + C（IOKit / AppleSMC）** 打造，界面采用类 iStat Menus 7 的深石墨磨砂玻璃风格，零 Electron 开销：
 
-- **极简顶部菜单栏**：高清 Retina 绘制的 **`CPU · GPU · MEM · TMP (°C)`** 四列等宽数字，无横向抖动，自动适配系统深浅色菜单栏。
-- **智能分区点击**：点击菜单栏的 `CPU / GPU / TMP` 区域直接展开 **CPU & GPU** 面板；点击 `MEM` 区域直接跳转 **内存** 面板。
-- **120Hz GPU 流体圆环动画**：所有环形表盘（逐核圆环、GPU 四联环、内存压力环与三色分段环）均基于 CoreAnimation `CAShapeLayer` + `CASpringAnimation` GPU 硬件加速，数值涨落如 U 形管液体般顺滑流畅，不消耗 CPU 做软件光栅化。
+- **极简顶部菜单栏**：高清 Retina 绘制的 **`CPU · GPU · MEM · TMP (°C)`**（可选开启 **`SSD`**）等宽数字，无横向抖动，自动适配系统深浅色菜单栏。
+- **自动跟随系统语言**：原生支持 **简体中文 / English** 自动切换，遵循 macOS 系统语言与「系统设置 → 语言与地区」单应用语言偏好。
+- **智能分区点击**：点击 `CPU / GPU / TMP` 打开 **CPU & GPU**，点击 `MEM` 打开 **内存**，点击 `SSD` 打开 **硬盘**。
+- **120Hz GPU 流体圆环动画**：所有环形表盘（逐核圆环、GPU 四联环、内存压力环与三色分段环、磁盘容量环）均基于 CoreAnimation `CAShapeLayer` + `CASpringAnimation` GPU 硬件加速，数值涨落如 U 形管液体般顺滑流畅，不消耗 CPU 做软件光栅化。
 - **Apple Silicon 原生硬件遥测**（已在 Apple M5 实测验证，支持 M1–M5 及 Intel Mac）：
-  - **CPU**：User / System 离散堆叠柱状历史图、单行紧凑排列的全核心占用圆环（Efficiency 核 / Performance·Super 核）、AppleSMC 真实核心温度（`°C`）、平均负载、运行时间及 Top 5 高负载进程。
+  - **CPU**：User / System 离散堆叠柱状历史图、单行紧凑排列的全核心占用圆环（能效核 / 超级核·性能核）、AppleSMC 真实核心温度（`°C`）、平均负载、运行时间及 Top 5 高负载进程。
   - **GPU**：Device / Renderer 占用率、显存活跃占比与已分配容量、GPU 核心温度（`°C`）与核心数。
-  - **内存**：`PRESSURE` 内存压力大环 + `MEMORY` 三色分段大环（App / Wired / Compressed），完整构成明细（含 Cached 与 Swap）以及带原生应用图标的 Top 8 内存进程。
+  - **内存**：压力大环 + 内存三色分段大环（应用 / 联动 / 压缩），完整构成明细（含文件缓存与交换空间）以及带原生应用图标的 Top 8 内存进程。
+  - **硬盘**：内置及外置可写磁盘容量环形表盘、经典上下双向 **读取（上）/ 写入（下）** 实时柱状图与峰值速率、以及基于 `proc_pid_rusage` 的实时进程磁盘 **R / W** 读写列表。
 - **置顶悬浮窗模式**：点击右上角图钉图标即可将面板固定为置顶悬浮窗，跑压测或渲染时随时盯屏。
 
 <div align="center">

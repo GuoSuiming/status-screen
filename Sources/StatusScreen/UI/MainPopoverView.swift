@@ -1,10 +1,19 @@
 import SwiftUI
 
-enum DashboardTab: String, CaseIterable, Identifiable {
-    case cpuGpu = "CPU & GPU"
-    case memory = "内存"
+enum DashboardTab: Int, CaseIterable, Identifiable {
+    case cpuGpu = 0
+    case memory = 1
+    case disks = 2
 
-    var id: String { rawValue }
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .cpuGpu: return L10n.tabCPUGPU
+        case .memory: return L10n.tabMemory
+        case .disks: return L10n.tabDisks
+        }
+    }
 }
 
 @MainActor
@@ -23,9 +32,15 @@ struct MainPopoverView: View {
 
     @Namespace private var tabPillNamespace
 
+    private func slideOffset(for tab: DashboardTab) -> CGFloat {
+        if uiState.showingSettings { return 0 }
+        let delta = tab.rawValue - uiState.selectedTab.rawValue
+        return CGFloat(delta) * 14.0
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            // Apple-Style Sliding Segmented Header
+            // Apple-Style Sliding 3-Tab Segmented Header (CPU & GPU | Memory | Disks)
             HStack(spacing: 6) {
                 HStack(spacing: 2) {
                     ForEach(DashboardTab.allCases) { tab in
@@ -36,10 +51,10 @@ struct MainPopoverView: View {
                                 uiState.selectedTab = tab
                             }
                         } label: {
-                            Text(tab.rawValue)
-                                .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                            Text(tab.title)
+                                .font(.system(size: 11.2, weight: isSelected ? .semibold : .medium))
                                 .foregroundStyle(isSelected ? IStatTheme.textPrimary : IStatTheme.textSecondary)
-                                .padding(.horizontal, 13)
+                                .padding(.horizontal, 10)
                                 .padding(.vertical, 5.5)
                                 .background {
                                     if isSelected {
@@ -67,7 +82,7 @@ struct MainPopoverView: View {
                         )
                 )
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Button(action: onTogglePin) {
                     Image(systemName: isPinnedWindow ? "pin.fill" : "pin")
@@ -77,7 +92,7 @@ struct MainPopoverView: View {
                         .background(Circle().fill(Color.white.opacity(isPinnedWindow ? 0.14 : 0.06)))
                 }
                 .buttonStyle(.plain)
-                .help(isPinnedWindow ? "收回到菜单栏弹窗" : "固定为置顶悬浮窗")
+                .help(isPinnedWindow ? L10n.pinHelpUnpin : L10n.pinHelpPin)
 
                 Button {
                     withAnimation(IStatTheme.tabSpring) {
@@ -91,13 +106,13 @@ struct MainPopoverView: View {
                         .background(Circle().fill(Color.white.opacity(uiState.showingSettings ? 0.14 : 0.06)))
                 }
                 .buttonStyle(.plain)
-                .help("偏好设置")
+                .help(L10n.settingsHelp)
             }
             .padding(.horizontal, 11)
             .padding(.top, 11)
             .padding(.bottom, 9)
 
-            // Pre-warmed ZStack: ZERO view teardown/rebuilding when switching CPU & GPU <-> Memory!
+            // Pre-warmed ZStack: ZERO view teardown/rebuilding across all 3 tabs!
             ZStack {
                 ScrollView(.vertical, showsIndicators: false) {
                     CPUGPUPanelView(monitor: monitor, settings: settings)
@@ -105,7 +120,7 @@ struct MainPopoverView: View {
                         .padding(.bottom, 11)
                 }
                 .opacity(!uiState.showingSettings && uiState.selectedTab == .cpuGpu ? 1 : 0)
-                .offset(x: !uiState.showingSettings && uiState.selectedTab == .cpuGpu ? 0 : -14)
+                .offset(x: slideOffset(for: .cpuGpu))
                 .allowsHitTesting(!uiState.showingSettings && uiState.selectedTab == .cpuGpu)
 
                 ScrollView(.vertical, showsIndicators: false) {
@@ -114,8 +129,17 @@ struct MainPopoverView: View {
                         .padding(.bottom, 11)
                 }
                 .opacity(!uiState.showingSettings && uiState.selectedTab == .memory ? 1 : 0)
-                .offset(x: !uiState.showingSettings && uiState.selectedTab == .memory ? 0 : 14)
+                .offset(x: slideOffset(for: .memory))
                 .allowsHitTesting(!uiState.showingSettings && uiState.selectedTab == .memory)
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    DiskPanelView(monitor: monitor)
+                        .padding(.horizontal, 11)
+                        .padding(.bottom, 11)
+                }
+                .opacity(!uiState.showingSettings && uiState.selectedTab == .disks ? 1 : 0)
+                .offset(x: slideOffset(for: .disks))
+                .allowsHitTesting(!uiState.showingSettings && uiState.selectedTab == .disks)
 
                 if uiState.showingSettings {
                     ScrollView(.vertical, showsIndicators: false) {
@@ -133,7 +157,7 @@ struct MainPopoverView: View {
             .animation(IStatTheme.tabSpring, value: uiState.selectedTab)
             .animation(IStatTheme.tabSpring, value: uiState.showingSettings)
         }
-        .frame(width: 320, height: 556)
+        .frame(width: 324, height: 560)
         .background {
             ZStack {
                 Rectangle().fill(.ultraThinMaterial)

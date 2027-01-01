@@ -43,7 +43,7 @@ struct CPUGPUPanelView: View {
                 HStack(spacing: 14) {
                     HStack(spacing: 5) {
                         Circle().fill(IStatTheme.cyan).frame(width: 7, height: 7)
-                        Text("User")
+                        Text(L10n.userLabel)
                             .font(.system(size: 11.5))
                             .foregroundStyle(IStatTheme.textPrimary.opacity(0.88))
                         Spacer()
@@ -54,7 +54,7 @@ struct CPUGPUPanelView: View {
                     }
                     HStack(spacing: 5) {
                         Circle().fill(IStatTheme.red).frame(width: 7, height: 7)
-                        Text("System")
+                        Text(L10n.systemLabel)
                             .font(.system(size: 11.5))
                             .foregroundStyle(IStatTheme.textPrimary.opacity(0.88))
                         Spacer()
@@ -97,14 +97,14 @@ struct CPUGPUPanelView: View {
                         if cpu.efficiencyCores > 0 {
                             IStatLegendRow(
                                 color: IStatTheme.pink,
-                                label: "Efficiency Cores (\(cpu.efficiencyCores))",
+                                label: "\(L10n.efficiencyCores) (\(cpu.efficiencyCores))",
                                 value: String(format: "%.0f%%", cpu.efficiencyAvgPercent)
                             )
                         }
                         if cpu.performanceCores > 0 {
                             let perfLabel = cpu.perfLevel0Name.lowercased().hasPrefix("super")
-                                ? "Super Cores (\(cpu.performanceCores))"
-                                : "Performance Cores (\(cpu.performanceCores))"
+                                ? "\(L10n.superCores) (\(cpu.performanceCores))"
+                                : "\(L10n.performanceCores) (\(cpu.performanceCores))"
                             IStatLegendRow(
                                 color: IStatTheme.cyan,
                                 label: perfLabel,
@@ -123,7 +123,8 @@ struct CPUGPUPanelView: View {
                         .tracking(0.4)
                         .foregroundStyle(IStatTheme.textSecondary)
                     Spacer()
-                    Text("\(gpu.modelName)\(gpu.coreCount > 0 ? " · \(gpu.coreCount) 核" : "")")
+                    let coreSuffix = gpu.coreCount > 0 ? " · \(gpu.coreCount) \(L10n.coresUnit)" : ""
+                    Text("\(gpu.modelName)\(coreSuffix)")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(IStatTheme.textSecondary)
                 }
@@ -177,12 +178,12 @@ struct CPUGPUPanelView: View {
                 .padding(.vertical, 2)
 
                 HStack {
-                    Text("显存占用 \(UnitFormatter.bytes(gpu.inUseMemoryBytes, decimals: 1))")
+                    Text("\(L10n.gpuInUse) \(UnitFormatter.bytes(gpu.inUseMemoryBytes, decimals: 1))")
                         .font(.system(size: 10.5, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(IStatTheme.textSecondary)
                     Spacer()
-                    Text("已分配 \(UnitFormatter.bytes(gpu.allocatedMemoryBytes, decimals: 1))")
+                    Text("\(L10n.gpuAllocated) \(UnitFormatter.bytes(gpu.allocatedMemoryBytes, decimals: 1))")
                         .font(.system(size: 10.5, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(IStatTheme.textSecondary)
@@ -192,7 +193,7 @@ struct CPUGPUPanelView: View {
             // 4. Top CPU Processes
             IStatSectionBox {
                 HStack {
-                    Text("PROCESSES")
+                    Text(L10n.processesHeader)
                         .font(.system(size: 10.5, weight: .semibold))
                         .tracking(0.5)
                         .foregroundStyle(IStatTheme.textSecondary)
@@ -203,7 +204,7 @@ struct CPUGPUPanelView: View {
                 }
 
                 if monitor.snapshot.topCPUProcesses.isEmpty {
-                    Text("正在采集进程…")
+                    Text(L10n.samplingProcesses)
                         .font(.system(size: 11))
                         .foregroundStyle(IStatTheme.textSecondary)
                 } else {
@@ -222,7 +223,7 @@ struct CPUGPUPanelView: View {
             // 5. Compact Load Average & Uptime
             IStatSectionBox(paddingV: 9) {
                 HStack {
-                    Text("平均负载")
+                    Text(L10n.loadAverage)
                         .font(.system(size: 11))
                         .foregroundStyle(IStatTheme.textSecondary)
                     Spacer()
@@ -232,7 +233,7 @@ struct CPUGPUPanelView: View {
                         .foregroundStyle(IStatTheme.textPrimary)
                 }
                 HStack {
-                    Text("运行时间")
+                    Text(L10n.uptime)
                         .font(.system(size: 11))
                         .foregroundStyle(IStatTheme.textSecondary)
                     Spacer()

@@ -51,6 +51,8 @@ typedef struct {
     char name[128];
     uint64_t totalTimeNs;
     uint64_t residentBytes;
+    uint64_t diskReadBytes;
+    uint64_t diskWriteBytes;
 } ProcRawSample;
 
 /// Initialize SMC connection and discover relevant keys once. Returns 1 on success, 0 on failure.

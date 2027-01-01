@@ -562,6 +562,14 @@ int proc_bridge_sample(ProcRawSample *buffer, int maxCount) {
         sample->pid = pid;
         sample->totalTimeNs = (uint64_t)((double)(ti.pti_total_user + ti.pti_total_system) * toNs);
         sample->residentBytes = ti.pti_resident_size;
+        sample->diskReadBytes = 0;
+        sample->diskWriteBytes = 0;
+
+        struct rusage_info_v4 ri;
+        if (proc_pid_rusage(pid, RUSAGE_INFO_V4, (rusage_info_t *)&ri) == 0) {
+            sample->diskReadBytes = ri.ri_diskio_bytesread;
+            sample->diskWriteBytes = ri.ri_diskio_byteswritten;
+        }
 
         sample->name[0] = '\0';
         int nameLen = proc_name(pid, sample->name, (uint32_t)sizeof(sample->name));

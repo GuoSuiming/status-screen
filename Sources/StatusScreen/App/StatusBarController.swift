@@ -14,7 +14,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     private var lastSnapshot = SystemSnapshot()
     private var lastMenuBarSignature: String = ""
     private var lastIsDark: Bool? = nil
-    private var memorySegmentRange: ClosedRange<CGFloat>? = nil
+    private var hitZones: [(range: ClosedRange<CGFloat>, tab: DashboardTab)] = []
 
     init(monitor: SystemMonitor) {
         self.monitor = monitor
@@ -32,9 +32,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         button.target = self
         button.action = #selector(handleStatusItemClick(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        button.toolTip = "StatusScreen — 点击查看 CPU / GPU / 内存"
+        button.toolTip = L10n.menuBarTooltip
 
-        // Observe system appearance on NSApp (never on button, to avoid KVO redraw feedback loops)
         appearanceObservation = NSApp.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in
                 guard let self, let btn = self.statusItem.button else { return }
@@ -47,7 +46,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     }
 
     private func configurePopover() {
-        popover.contentSize = NSSize(width: 320, height: 556)
+        popover.contentSize = NSSize(width: 324, height: 560)
         popover.behavior = .transient
         popover.animates = true
         popover.appearance = NSAppearance(named: .darkAqua)
@@ -72,7 +71,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     }
 
     private func bindMonitor() {
-        monitor.onMenuBarUpdate = { [weak self] snap, _, _ in
+        monitor.onMenuBarUpdate = { [weak self] snap in
             guard let self else { return }
             self.lastSnapshot = snap
             self.redrawMenuBar()
@@ -99,6 +98,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         if s.showMemory {
             parts.append("M:\(Int(snap.memory.usedPercent.rounded())):\(snap.memory.pressure.rawValue)")
         }
+        if s.showDisk {
+            parts.append("D:\(Int(snap.disk.primaryUsedPercent.rounded()))")
+        }
         if s.showTemperature {
             let t = snap.thermal.cpuMaxCelsius > 1 ? snap.thermal.cpuMaxCelsius : snap.thermal.cpuAvgCelsius
             parts.append("T:\(UnitFormatter.temperature(t, useFahrenheit: s.useFahrenheit))")
@@ -123,7 +125,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             isDarkMenuBar: isDark
         )
         button.image = result.image
-        self.memorySegmentRange = result.memorySegmentRange
+        self.hitZones = result.hitZones
     }
 
     // MARK: - Interactions
@@ -135,20 +137,20 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             return
         }
 
-        // Smart click-region routing: click MEM section -> Memory tab; click CPU/GPU/TMP -> CPU & GPU tab!
-        if let evt = event, let memRange = memorySegmentRange {
+        if let evt = event, !hitZones.isEmpty {
             let localPt = sender.convert(evt.locationInWindow, from: nil)
-            let clickedMemory = memRange.contains(localPt.x)
-            let desiredTab: DashboardTab = clickedMemory ? .memory : .cpuGpu
-            if popover.isShown && uiState.selectedTab != desiredTab {
-                withAnimation(IStatTheme.tabSpring) {
-                    uiState.showingSettings = false
-                    uiState.selectedTab = desiredTab
+            if let matched = hitZones.first(where: { $0.range.contains(localPt.x) }) {
+                let desiredTab = matched.tab
+                if popover.isShown && uiState.selectedTab != desiredTab {
+                    withAnimation(IStatTheme.tabSpring) {
+                        uiState.showingSettings = false
+                        uiState.selectedTab = desiredTab
+                    }
+                    return
                 }
-                return
+                uiState.showingSettings = false
+                uiState.selectedTab = desiredTab
             }
-            uiState.showingSettings = false
-            uiState.selectedTab = desiredTab
         }
 
         togglePopover(sender)
@@ -184,7 +186,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         popover.performClose(nil)
 
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 556),
+            contentRect: NSRect(x: 0, y: 0, width: 324, height: 560),
             styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -205,7 +207,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
 
         if let screen = NSScreen.main {
             let vf = screen.visibleFrame
-            let origin = NSPoint(x: vf.maxX - 334, y: vf.maxY - 606)
+            let origin = NSPoint(x: vf.maxX - 340, y: vf.maxY - 576)
             panel.setFrameOrigin(origin)
         }
 
@@ -218,22 +220,26 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     private func showContextMenu(_ sender: NSStatusBarButton) {
         let menu = NSMenu()
 
-        let cpuItem = NSMenuItem(title: "打开 CPU & GPU", action: #selector(menuOpenCPUGPU), keyEquivalent: "")
+        let cpuItem = NSMenuItem(title: L10n.menuOpenCPUGPU, action: #selector(menuOpenCPUGPU), keyEquivalent: "")
         cpuItem.target = self
         menu.addItem(cpuItem)
 
-        let memItem = NSMenuItem(title: "打开内存", action: #selector(menuOpenMemory), keyEquivalent: "")
+        let memItem = NSMenuItem(title: L10n.menuOpenMemory, action: #selector(menuOpenMemory), keyEquivalent: "")
         memItem.target = self
         menu.addItem(memItem)
 
-        let pinTitle = (floatingWindow?.isVisible == true) ? "关闭置顶悬浮窗" : "固定为置顶悬浮窗"
+        let diskItem = NSMenuItem(title: L10n.menuOpenDisks, action: #selector(menuOpenDisks), keyEquivalent: "")
+        diskItem.target = self
+        menu.addItem(diskItem)
+
+        let pinTitle = (floatingWindow?.isVisible == true) ? L10n.menuClosePinWindow : L10n.menuPinWindow
         let pinItem = NSMenuItem(title: pinTitle, action: #selector(menuTogglePin), keyEquivalent: "p")
         pinItem.target = self
         menu.addItem(pinItem)
 
         menu.addItem(.separator())
 
-        let quitItem = NSMenuItem(title: "退出 StatusScreen", action: #selector(menuQuit), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: L10n.menuQuit, action: #selector(menuQuit), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
 
@@ -243,16 +249,20 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     }
 
     @objc private func menuOpenCPUGPU() {
-        uiState.showingSettings = false
-        uiState.selectedTab = .cpuGpu
-        if let button = statusItem.button, !popover.isShown {
-            togglePopover(button)
-        }
+        openTab(.cpuGpu)
     }
 
     @objc private func menuOpenMemory() {
+        openTab(.memory)
+    }
+
+    @objc private func menuOpenDisks() {
+        openTab(.disks)
+    }
+
+    private func openTab(_ tab: DashboardTab) {
         uiState.showingSettings = false
-        uiState.selectedTab = .memory
+        uiState.selectedTab = tab
         if let button = statusItem.button, !popover.isShown {
             togglePopover(button)
         }

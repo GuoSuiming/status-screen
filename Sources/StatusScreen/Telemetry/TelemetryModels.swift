@@ -98,9 +98,9 @@ public enum MemoryPressureLevel: Int, Sendable {
 
     public var label: String {
         switch self {
-        case .normal: return "正常"
-        case .warning: return "偏高"
-        case .critical: return "紧急"
+        case .normal: return L10n.pressureNormal
+        case .warning: return L10n.pressureWarning
+        case .critical: return L10n.pressureCritical
         }
     }
 }
@@ -161,6 +161,38 @@ public struct ThermalMetrics: Sendable {
     public var thermalLevel: ThermalLevel = .nominal
 }
 
+// MARK: - Disk & Volumes
+
+public struct VolumeInfo: Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let mountPath: String
+    public let totalBytes: UInt64
+    public let availableBytes: UInt64
+    public let isInternal: Bool
+
+    public var usedBytes: UInt64 {
+        totalBytes >= availableBytes ? (totalBytes - availableBytes) : 0
+    }
+
+    public var usedPercent: Double {
+        guard totalBytes > 0 else { return 0 }
+        return min(100, max(0, Double(usedBytes) / Double(totalBytes) * 100.0))
+    }
+}
+
+public struct DiskMetrics: Sendable {
+    public var readBytesPerSec: Double = 0
+    public var writeBytesPerSec: Double = 0
+    public var peakReadBytesPerSec: Double = 0
+    public var peakWriteBytesPerSec: Double = 0
+    public var volumes: [VolumeInfo] = []
+
+    public var primaryUsedPercent: Double {
+        volumes.first?.usedPercent ?? 0
+    }
+}
+
 // MARK: - Processes
 
 public struct ProcessMetric: Identifiable, Sendable {
@@ -168,6 +200,8 @@ public struct ProcessMetric: Identifiable, Sendable {
     public let name: String
     public let cpuPercent: Double
     public let memoryBytes: UInt64
+    public let diskReadBytesPerSec: Double
+    public let diskWriteBytesPerSec: Double
 }
 
 @MainActor
@@ -234,9 +268,11 @@ public struct SystemSnapshot: Sendable {
     public var cpu = CPUMetrics()
     public var gpu = GPUMetrics()
     public var memory = MemoryMetrics()
+    public var disk = DiskMetrics()
     public var thermal = ThermalMetrics()
     public var topCPUProcesses: [ProcessMetric] = []
     public var topMemoryProcesses: [ProcessMetric] = []
+    public var topDiskProcesses: [ProcessMetric] = []
 }
 
 // MARK: - Formatters
@@ -269,16 +305,37 @@ public enum UnitFormatter {
         return "\(bytes) B"
     }
 
-    public static func uptime(_ seconds: TimeInterval) -> String {
-        let total = Int(max(0, seconds))
-        let days = total / 86400
-        let hours = (total % 86400) / 3600
-        let minutes = (total % 3600) / 60
-        if days > 0 {
-            return "\(days)天 \(hours)小时"
-        } else if hours > 0 {
-            return "\(hours)小时 \(minutes)分"
+    public static func speed(_ bytesPerSec: Double) -> String {
+        let v = max(0, bytesPerSec)
+        let gb = 1024.0 * 1024.0 * 1024.0
+        let mb = 1024.0 * 1024.0
+        let kb = 1024.0
+        if v >= gb {
+            return String(format: "%.1f GB/s", v / gb)
+        } else if v >= mb {
+            return String(format: "%.1f MB/s", v / mb)
+        } else if v >= kb {
+            return String(format: "%.0f KB/s", v / kb)
         }
-        return "\(minutes)分钟"
+        return String(format: "%.0f B/s", v)
+    }
+
+    public static func compactSpeed(_ bytesPerSec: Double) -> String {
+        let v = max(0, bytesPerSec)
+        if v < 512 { return "-" }
+        let gb = 1024.0 * 1024.0 * 1024.0
+        let mb = 1024.0 * 1024.0
+        let kb = 1024.0
+        if v >= gb {
+            return String(format: "%.1fG", v / gb)
+        } else if v >= mb {
+            return String(format: "%.1fM", v / mb)
+        } else {
+            return String(format: "%.0fK", v / kb)
+        }
+    }
+
+    public static func uptime(_ seconds: TimeInterval) -> String {
+        L10n.uptimeString(seconds)
     }
 }

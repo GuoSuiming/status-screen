@@ -3,13 +3,14 @@ import AppKit
 import Combine
 import IOKit.ps
 
-// MARK: - User Preferences (Focused on CPU, GPU, Memory)
+// MARK: - User Preferences (CPU, GPU, Memory, Disk, Temp)
 
 @MainActor
 public final class MonitorSettings: ObservableObject {
     @Published public var showCPU: Bool { didSet { save() } }
     @Published public var showGPU: Bool { didSet { save() } }
     @Published public var showMemory: Bool { didSet { save() } }
+    @Published public var showDisk: Bool { didSet { save() } }
     @Published public var showTemperature: Bool { didSet { save() } }
     @Published public var useFahrenheit: Bool { didSet { save() } }
     @Published public var refreshInterval: Double { didSet { save(); onIntervalChanged?() } }
@@ -26,6 +27,7 @@ public final class MonitorSettings: ObservableObject {
             "ss.showCPU": true,
             "ss.showGPU": true,
             "ss.showMemory": true,
+            "ss.showDisk": false,
             "ss.showTemperature": true,
             "ss.useFahrenheit": false,
             "ss.refreshInterval": 2.0,
@@ -36,6 +38,7 @@ public final class MonitorSettings: ObservableObject {
         self.showCPU = defaults.bool(forKey: "ss.showCPU")
         self.showGPU = defaults.bool(forKey: "ss.showGPU")
         self.showMemory = defaults.bool(forKey: "ss.showMemory")
+        self.showDisk = defaults.bool(forKey: "ss.showDisk")
         self.showTemperature = defaults.bool(forKey: "ss.showTemperature")
         self.useFahrenheit = defaults.bool(forKey: "ss.useFahrenheit")
         let interval = defaults.double(forKey: "ss.refreshInterval")
@@ -48,6 +51,7 @@ public final class MonitorSettings: ObservableObject {
         defaults.set(showCPU, forKey: "ss.showCPU")
         defaults.set(showGPU, forKey: "ss.showGPU")
         defaults.set(showMemory, forKey: "ss.showMemory")
+        defaults.set(showDisk, forKey: "ss.showDisk")
         defaults.set(showTemperature, forKey: "ss.showTemperature")
         defaults.set(useFahrenheit, forKey: "ss.useFahrenheit")
         defaults.set(refreshInterval, forKey: "ss.refreshInterval")
@@ -98,15 +102,18 @@ private struct SamplingPlan: Sendable {
     let needGPU: Bool
     let needTemp: Bool
     let needMemory: Bool
+    let needDiskQuick: Bool
 }
 
 private struct SamplingResult: Sendable {
     let cpu: CPUMetrics?
     let gpu: GPUMetrics?
     let mem: MemoryMetrics?
+    let disk: DiskMetrics?
     let thermal: ThermalMetrics?
     let topCPU: [ProcessMetric]?
     let topMem: [ProcessMetric]?
+    let topDisk: [ProcessMetric]?
     let fullDetail: Bool
 }
 
@@ -115,6 +122,7 @@ private final class BackgroundTelemetrySampler: @unchecked Sendable {
     private let cpuCollector = CPUCollector()
     private let gpuCollector = GPUCollector()
     private let memoryCollector = MemoryCollector()
+    private let diskCollector = DiskCollector()
     private let thermalCollector = ThermalFanPowerCollector()
     private let processCollector = ProcessCollector()
     private var tickCounter: Int = 0
@@ -133,6 +141,15 @@ private final class BackgroundTelemetrySampler: @unchecked Sendable {
             let gpu = plan.needGPU ? self.gpuCollector.collect() : nil
             let mem = plan.needMemory ? self.memoryCollector.collect() : nil
 
+            let disk: DiskMetrics?
+            if plan.fullDetail {
+                disk = self.diskCollector.collect()
+            } else if plan.needDiskQuick {
+                disk = self.diskCollector.collectQuickRootVolume()
+            } else {
+                disk = nil
+            }
+
             let thermal: ThermalMetrics?
             if plan.fullDetail {
                 thermal = self.thermalCollector.collect()
@@ -142,22 +159,26 @@ private final class BackgroundTelemetrySampler: @unchecked Sendable {
                 thermal = nil
             }
 
-            // Processes are ONLY sampled when the popover/HUD window is open!
+            // Processes (CPU / Memory / Disk R&W) are ONLY sampled when the popover/HUD window is open!
             var topCPU: [ProcessMetric]?
             var topMem: [ProcessMetric]?
+            var topDisk: [ProcessMetric]?
             if plan.fullDetail && (self.tickCounter <= 2 || self.tickCounter % 2 == 0) {
                 let procs = self.processCollector.collect(topLimit: 8)
                 topCPU = procs.topCPU
                 topMem = procs.topMemory
+                topDisk = procs.topDisk
             }
 
             completion(SamplingResult(
                 cpu: cpu,
                 gpu: gpu,
                 mem: mem,
+                disk: disk,
                 thermal: thermal,
                 topCPU: topCPU,
                 topMem: topMem,
+                topDisk: topDisk,
                 fullDetail: plan.fullDetail
             ))
         }
@@ -172,14 +193,19 @@ public final class SystemMonitor: ObservableObject {
     @Published public private(set) var cpuUserHistory = HistorySeries<Double>(capacity: 52)
     @Published public private(set) var cpuSystemHistory = HistorySeries<Double>(capacity: 52)
     @Published public private(set) var gpuHistory = HistorySeries<Double>(capacity: 52)
+    @Published public private(set) var diskReadHistory = HistorySeries<Double>(capacity: 52)
+    @Published public private(set) var diskWriteHistory = HistorySeries<Double>(capacity: 52)
 
     public let settings: MonitorSettings
-    public var onMenuBarUpdate: ((SystemSnapshot, [Double], [Double]) -> Void)?
+    public var onMenuBarUpdate: ((SystemSnapshot) -> Void)?
 
-    // Background history kept off-SwiftUI so closed menu bar causes zero SwiftUI redraws
     private var bgUserHistory = HistorySeries<Double>(capacity: 52)
     private var bgSysHistory = HistorySeries<Double>(capacity: 52)
     private var bgGPUHistory = HistorySeries<Double>(capacity: 52)
+    private var bgDiskReadHistory = HistorySeries<Double>(capacity: 52)
+    private var bgDiskWriteHistory = HistorySeries<Double>(capacity: 52)
+    private var peakDiskRead: Double = 0
+    private var peakDiskWrite: Double = 0
     private var latestSnapshot = SystemSnapshot()
 
     public var isDetailVisible: Bool = false {
@@ -273,7 +299,6 @@ public final class SystemMonitor: ObservableObject {
     public var effectiveRefreshInterval: Double {
         let base = max(1.0, min(10.0, settings.refreshInterval))
         if isDetailVisible {
-            // Keep open dashboard silky continuous (~1.1s) so liquid ring springs flow without pausing
             return min(base, 1.1)
         }
         let macLowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -309,7 +334,8 @@ public final class SystemMonitor: ObservableObject {
             needCPU: full || settings.showCPU,
             needGPU: full || settings.showGPU,
             needTemp: full || settings.showTemperature,
-            needMemory: full || settings.showMemory
+            needMemory: full || settings.showMemory,
+            needDiskQuick: !full && settings.showDisk
         )
     }
 
@@ -333,9 +359,21 @@ public final class SystemMonitor: ObservableObject {
         if let cpu = result.cpu { snap.cpu = cpu }
         if let gpu = result.gpu { snap.gpu = gpu }
         if let mem = result.mem { snap.memory = mem }
+        if var disk = result.disk {
+            if disk.readBytesPerSec > peakDiskRead { peakDiskRead = disk.readBytesPerSec }
+            if disk.writeBytesPerSec > peakDiskWrite { peakDiskWrite = disk.writeBytesPerSec }
+            disk.peakReadBytesPerSec = peakDiskRead
+            disk.peakWriteBytesPerSec = peakDiskWrite
+            snap.disk = disk
+            if result.fullDetail {
+                self.bgDiskReadHistory.append(disk.readBytesPerSec)
+                self.bgDiskWriteHistory.append(disk.writeBytesPerSec)
+            }
+        }
         if let thermal = result.thermal { snap.thermal = thermal }
         if let topCPU = result.topCPU { snap.topCPUProcesses = topCPU }
         if let topMem = result.topMem { snap.topMemoryProcesses = topMem }
+        if let topDisk = result.topDisk { snap.topDiskProcesses = topDisk }
 
         self.latestSnapshot = snap
         if let cpu = result.cpu {
@@ -346,7 +384,7 @@ public final class SystemMonitor: ObservableObject {
             self.bgGPUHistory.append(gpu.deviceUtilization)
         }
 
-        self.onMenuBarUpdate?(snap, self.bgUserHistory.values, self.bgSysHistory.values)
+        self.onMenuBarUpdate?(snap)
 
         if self.isDetailVisible || result.fullDetail {
             self.syncToPublished(snap)
@@ -358,9 +396,12 @@ public final class SystemMonitor: ObservableObject {
         self.cpuUserHistory = self.bgUserHistory
         self.cpuSystemHistory = self.bgSysHistory
         self.gpuHistory = self.bgGPUHistory
+        self.diskReadHistory = self.bgDiskReadHistory
+        self.diskWriteHistory = self.bgDiskWriteHistory
 
-        // Pre-warm process icons asynchronously off main thread so switching tabs never stutters
-        let pids = snap.topCPUProcesses.prefix(5).map(\.id) + snap.topMemoryProcesses.prefix(8).map(\.id)
+        let pids = snap.topCPUProcesses.prefix(5).map(\.id)
+            + snap.topMemoryProcesses.prefix(8).map(\.id)
+            + snap.topDiskProcesses.prefix(6).map(\.id)
         if !pids.isEmpty {
             ProcessIconCache.shared.prewarm(pids: pids)
         }

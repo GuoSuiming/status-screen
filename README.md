@@ -2,7 +2,7 @@
 
 # StatusScreen
 
-**An ultra-lightweight, low-power native macOS menu bar monitor for CPU, GPU, Memory & Temperature — built for Apple Silicon.**
+**An ultra-lightweight, low-power native macOS menu bar monitor for CPU, GPU, Memory, Disks & Temperature — built for Apple Silicon.**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
@@ -25,13 +25,15 @@ Running heavy compilers, local LLMs, Docker, or GPU workloads on a MacBook Pro o
 
 **StatusScreen** is written in pure **Swift + SwiftUI + AppKit + C (IOKit / AppleSMC)** with a clean dark-graphite aesthetic inspired by iStat Menus 7:
 
-- **Minimal Menu Bar Readout**: Crisp Retina-rendered **`CPU · GPU · MEM · TMP (°C)`** with monospaced digits (zero horizontal jitter) and automatic light/dark menu bar adaptation.
-- **Smart Click Routing**: Click the `CPU / GPU / TMP` section to open **CPU & GPU**; click `MEM` to jump straight to **Memory**.
-- **Silky 120Hz GPU-Accelerated Fluid Rings**: All circular gauges (per-core rings, GPU 4-ring cluster, Memory Pressure & 3-color donut ring) are driven by CoreAnimation `CAShapeLayer` + `CASpringAnimation`, gliding smoothly like liquid in a U-tube with zero CPU software rasterization.
+- **Minimal Menu Bar Readout**: Crisp Retina-rendered **`CPU · GPU · MEM · TMP (°C)`** (plus optional **`SSD`**) with monospaced digits (zero horizontal jitter) and automatic light/dark menu bar adaptation.
+- **Automatic System Language**: Follows macOS system language automatically (**English** & **简体中文**), including per-app language overrides in System Settings.
+- **Smart Click Routing**: Click `CPU / GPU / TMP` to open **CPU & GPU**, `MEM` to open **Memory**, or `SSD` to open **Disks**.
+- **Silky 120Hz GPU-Accelerated Fluid Rings**: All circular gauges (per-core rings, GPU 4-ring cluster, Memory Pressure & 3-color donut ring, Volume capacity rings) are driven by CoreAnimation `CAShapeLayer` + `CASpringAnimation`, gliding smoothly like liquid in a U-tube with zero CPU software rasterization.
 - **Apple Silicon Native Telemetry** (tested on Apple M5, works across M1–M5 & Intel):
   - **CPU**: Stacked User/System vertical bar history, single-row per-core utilization rings (Efficiency vs Performance/Super cores), real AppleSMC die temperature (`°C`), load averages, uptime, and Top 5 CPU processes.
   - **GPU**: Device / Renderer utilization, GPU memory ratio & allocated bytes, GPU die temperature (`°C`), and Metal core count.
   - **Memory**: Dual large circular gauges (`PRESSURE` + 3-segment `MEMORY` ring for App / Wired / Compressed), full breakdown (App / Wired / Compressed / Free / Cached / Swap), and Top 8 Memory processes with cached native app icons.
+  - **Disks**: Writable mounted volume capacity rings (`Macintosh HD` & external drives), iconic bipolar **Read (up) / Write (down)** throughput bar graph with peak speed readouts, and live per-process Disk **R / W** activity via `proc_pid_rusage`.
 - **Detachable Floating HUD**: Pin the popover into an always-on-top floating window while benchmarking or running sustained workloads.
 
 <div align="center">

@@ -8,25 +8,26 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack {
-                Text("设置")
+                Text(L10n.settingsTitle)
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(IStatTheme.textPrimary)
                 Spacer()
-                Button("完成", action: onClose)
+                Button(L10n.settingsDone, action: onClose)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
             }
 
             IStatSectionBox {
-                Text("菜单栏显示项")
+                Text(L10n.settingsMenuBarSection)
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(IStatTheme.textSecondary)
 
                 VStack(spacing: 7) {
-                    Toggle("CPU 占用百分比", isOn: $settings.showCPU)
-                    Toggle("GPU 占用百分比", isOn: $settings.showGPU)
-                    Toggle("内存占用百分比", isOn: $settings.showMemory)
-                    Toggle("核心温度 (°C)", isOn: $settings.showTemperature)
+                    Toggle(L10n.settingsShowCPU, isOn: $settings.showCPU)
+                    Toggle(L10n.settingsShowGPU, isOn: $settings.showGPU)
+                    Toggle(L10n.settingsShowMem, isOn: $settings.showMemory)
+                    Toggle(L10n.settingsShowDisk, isOn: $settings.showDisk)
+                    Toggle(L10n.settingsShowTemp, isOn: $settings.showTemperature)
                 }
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -35,34 +36,32 @@ struct SettingsView: View {
             }
 
             IStatSectionBox {
-                Text("低功耗与采样")
+                Text(L10n.settingsPowerSection)
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(IStatTheme.textSecondary)
 
                 HStack {
-                    Text("刷新频率")
+                    Text(L10n.settingsRefreshRate)
                         .font(.system(size: 11.5))
                         .foregroundStyle(IStatTheme.textPrimary)
                     Spacer()
                     Picker("", selection: $settings.refreshInterval) {
-                        Text("1.0 秒").tag(1.0)
-                        Text("1.5 秒").tag(1.5)
-                        Text("2.0 秒 (推荐)").tag(2.0)
-                        Text("3.0 秒").tag(3.0)
-                        Text("5.0 秒 (极省电)").tag(5.0)
+                        ForEach([1.0, 1.5, 2.0, 3.0, 5.0], id: \.self) { sec in
+                            Text(L10n.intervalOption(sec)).tag(sec)
+                        }
                     }
                     .pickerStyle(.menu)
                     .controlSize(.small)
-                    .frame(width: 124)
+                    .frame(width: 132)
                 }
 
-                Toggle("电池 / 低电量自动降频", isOn: $settings.batteryPowerSaver)
+                Toggle(L10n.settingsBatterySaver, isOn: $settings.batteryPowerSaver)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .font(.system(size: 11.5))
                     .foregroundStyle(IStatTheme.textPrimary)
 
-                Text("收起弹窗时跳过进程扫描、仅读取极少 SMC 核心温度键并调度至能效核；息屏自动暂停。")
+                Text(L10n.settingsLowPowerNote)
                     .font(.system(size: 10))
                     .foregroundStyle(IStatTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -70,7 +69,7 @@ struct SettingsView: View {
 
             IStatSectionBox {
                 HStack {
-                    Text("温度单位")
+                    Text(L10n.settingsTempUnit)
                         .font(.system(size: 11.5))
                         .foregroundStyle(IStatTheme.textPrimary)
                     Spacer()
@@ -83,7 +82,7 @@ struct SettingsView: View {
                     .frame(width: 100)
                 }
 
-                Toggle("登录 macOS 时自动启动", isOn: $settings.launchAtLogin)
+                Toggle(L10n.settingsLaunchAtLogin, isOn: $settings.launchAtLogin)
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .font(.system(size: 11.5))
@@ -95,7 +94,7 @@ struct SettingsView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(IStatTheme.textMuted)
                 Spacer()
-                Button("退出应用") {
+                Button(L10n.settingsQuit) {
                     NSApp.terminate(nil)
                 }
                 .buttonStyle(.plain)

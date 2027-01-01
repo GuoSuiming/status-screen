@@ -22,7 +22,7 @@ struct MemoryPanelView: View {
                         lineWidth: 7.5,
                         size: 114,
                         primaryText: String(format: "%.0f%%", mem.pressurePercent),
-                        secondaryText: "PRESSURE",
+                        secondaryText: L10n.pressureLabel,
                         primaryFontSize: 26,
                         secondaryFontSize: 9.5
                     )
@@ -34,7 +34,7 @@ struct MemoryPanelView: View {
                         lineWidth: 7.5,
                         size: 114,
                         primaryText: String(format: "%.0f%%", mem.usedPercent),
-                        secondaryText: "MEMORY"
+                        secondaryText: L10n.memoryLabel
                     )
                     Spacer(minLength: 0)
                 }
@@ -43,10 +43,10 @@ struct MemoryPanelView: View {
             // 2. Memory Breakdown Table
             IStatSectionBox {
                 VStack(spacing: 6) {
-                    IStatLegendRow(color: IStatTheme.cyan, label: "App", value: UnitFormatter.bytes(mem.appBytes, decimals: 1))
-                    IStatLegendRow(color: IStatTheme.red, label: "Wired", value: UnitFormatter.bytes(mem.wiredBytes, decimals: 1))
-                    IStatLegendRow(color: IStatTheme.pink, label: "Compressed", value: UnitFormatter.bytes(mem.compressedBytes, decimals: 1))
-                    IStatLegendRow(color: IStatTheme.gray, label: "Free", value: UnitFormatter.bytes(mem.freeBytes, decimals: 1))
+                    IStatLegendRow(color: IStatTheme.cyan, label: L10n.memApp, value: UnitFormatter.bytes(mem.appBytes, decimals: 1))
+                    IStatLegendRow(color: IStatTheme.red, label: L10n.memWired, value: UnitFormatter.bytes(mem.wiredBytes, decimals: 1))
+                    IStatLegendRow(color: IStatTheme.pink, label: L10n.memCompressed, value: UnitFormatter.bytes(mem.compressedBytes, decimals: 1))
+                    IStatLegendRow(color: IStatTheme.gray, label: L10n.memFree, value: UnitFormatter.bytes(mem.freeBytes, decimals: 1))
                 }
 
                 Divider()
@@ -55,7 +55,7 @@ struct MemoryPanelView: View {
 
                 VStack(spacing: 5) {
                     HStack {
-                        Text("已使用 / 总内存")
+                        Text(L10n.memUsedTotal)
                             .font(.system(size: 11))
                             .foregroundStyle(IStatTheme.textSecondary)
                         Spacer()
@@ -65,7 +65,7 @@ struct MemoryPanelView: View {
                             .foregroundStyle(IStatTheme.textPrimary)
                     }
                     HStack {
-                        Text("缓存文件 (Cached)")
+                        Text(L10n.memCached)
                             .font(.system(size: 11))
                             .foregroundStyle(IStatTheme.textSecondary)
                         Spacer()
@@ -75,7 +75,7 @@ struct MemoryPanelView: View {
                             .foregroundStyle(IStatTheme.textPrimary)
                     }
                     HStack {
-                        Text("交换空间 (Swap)")
+                        Text(L10n.memSwap)
                             .font(.system(size: 11))
                             .foregroundStyle(IStatTheme.textSecondary)
                         Spacer()
@@ -90,18 +90,18 @@ struct MemoryPanelView: View {
             // 3. Top Memory Processes
             IStatSectionBox {
                 HStack {
-                    Text("PROCESSES")
+                    Text(L10n.processesHeader)
                         .font(.system(size: 10.5, weight: .semibold))
                         .tracking(0.5)
                         .foregroundStyle(IStatTheme.textSecondary)
                     Spacer()
-                    Text("MEMORY")
+                    Text(L10n.memoryLabel)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(IStatTheme.textMuted)
                 }
 
                 if monitor.snapshot.topMemoryProcesses.isEmpty {
-                    Text("正在采集进程…")
+                    Text(L10n.samplingProcesses)
                         .font(.system(size: 11))
                         .foregroundStyle(IStatTheme.textSecondary)
                 } else {

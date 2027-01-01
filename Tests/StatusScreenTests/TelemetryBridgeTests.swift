@@ -31,21 +31,23 @@ struct TelemetryBridgeTests {
         #expect(hid.count > 0)
     }
 
-    @Test("libproc fast process sampler captures current process")
+    @Test("libproc fast process sampler captures current process and disk I/O counters")
     func testProcessBridgeSampler() {
         var buf = [ProcRawSample](repeating: ProcRawSample(), count: 1024)
         let count = proc_bridge_sample(&buf, 1024)
         #expect(count > 5)
         let myPid = getpid()
         var foundSelf = false
+        var totalDiskBytes: UInt64 = 0
         for i in 0..<Int(count) {
+            totalDiskBytes &+= buf[i].diskReadBytes &+ buf[i].diskWriteBytes
             if buf[i].pid == myPid {
                 foundSelf = true
                 #expect(buf[i].residentBytes > 0)
-                break
             }
         }
         #expect(foundSelf)
+        #expect(totalDiskBytes > 0)
     }
 
     @Test("Minimal SMC read stays ultra-fast (< 5ms) for low battery impact")

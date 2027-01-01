@@ -167,6 +167,99 @@ struct IStatVerticalBarGraph: View {
     }
 }
 
+// MARK: - Iconic iStat Menus 7 Bipolar Vertical Bar Graph (Disk Read UP / Write DOWN)
+
+struct IStatBipolarBarGraph: View {
+    let topSeries: [Double]    // Read (grows upward from centerline)
+    let bottomSeries: [Double] // Write (grows downward from centerline)
+    var barCount: Int = 44
+    var height: CGFloat = 76
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width
+            let h = size.height
+            guard w > 10 && h > 10 else { return }
+
+            let midY = floor(h / 2.0) + 0.5
+            let halfH = h / 2.0 - 3.0
+
+            // Subtle top/bottom reference guides & crisp centerline
+            var topGuide = Path()
+            topGuide.move(to: CGPoint(x: 0, y: floor(h * 0.25) + 0.5))
+            topGuide.addLine(to: CGPoint(x: w, y: floor(h * 0.25) + 0.5))
+            context.stroke(topGuide, with: .color(Color.white.opacity(0.04)), lineWidth: 0.5)
+
+            var botGuide = Path()
+            botGuide.move(to: CGPoint(x: 0, y: floor(h * 0.75) + 0.5))
+            botGuide.addLine(to: CGPoint(x: w, y: floor(h * 0.75) + 0.5))
+            context.stroke(botGuide, with: .color(Color.white.opacity(0.04)), lineWidth: 0.5)
+
+            var centerLine = Path()
+            centerLine.move(to: CGPoint(x: 0, y: midY))
+            centerLine.addLine(to: CGPoint(x: w, y: midY))
+            context.stroke(centerLine, with: .color(Color.white.opacity(0.11)), lineWidth: 0.7)
+
+            let spacing: CGFloat = 1.6
+            let barW = max(1.5, (w - CGFloat(barCount - 1) * spacing) / CGFloat(barCount))
+            let count = min(topSeries.count, bottomSeries.count)
+            let startIdx = max(0, count - barCount)
+            let sliceLen = count - startIdx
+
+            // Auto-scale smoothly with a sensible 1 MB/s minimum floor so tiny blips look proportional
+            var maxVal: Double = 1024.0 * 1024.0
+            for i in startIdx..<count {
+                maxVal = max(maxVal, topSeries[i], bottomSeries[i])
+            }
+            maxVal *= 1.12
+
+            let readGrad = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: [IStatTheme.cyanLight, IStatTheme.cyan]),
+                startPoint: CGPoint(x: 0, y: 0),
+                endPoint: CGPoint(x: 0, y: midY)
+            )
+            let writeGrad = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: [IStatTheme.red, IStatTheme.redLight]),
+                startPoint: CGPoint(x: 0, y: midY),
+                endPoint: CGPoint(x: 0, y: h)
+            )
+
+            for i in 0..<barCount {
+                let x = CGFloat(i) * (barW + spacing)
+                let dataOffset = i - (barCount - sliceLen)
+                if dataOffset < 0 {
+                    let dot = Path(roundedRect: CGRect(x: x, y: midY - 0.9, width: barW, height: 1.8), cornerRadius: 0.9)
+                    context.fill(dot, with: .color(Color.white.opacity(0.10)))
+                    continue
+                }
+
+                let idx = startIdx + dataOffset
+                let rNorm = min(1.0, max(0.0, topSeries[idx] / maxVal))
+                let wNorm = min(1.0, max(0.0, bottomSeries[idx] / maxVal))
+
+                // Use gentle power scaling (0.75) so KB/s activity remains visible alongside MB/s spikes
+                let rH = rNorm > 0.001 ? max(2.0, halfH * CGFloat(pow(rNorm, 0.72))) : 0
+                let wH = wNorm > 0.001 ? max(2.0, halfH * CGFloat(pow(wNorm, 0.72))) : 0
+
+                if rH == 0 && wH == 0 {
+                    let dot = Path(roundedRect: CGRect(x: x, y: midY - 0.9, width: barW, height: 1.8), cornerRadius: 0.9)
+                    context.fill(dot, with: .color(IStatTheme.cyan.opacity(0.32)))
+                } else {
+                    if rH > 0 {
+                        let rect = CGRect(x: x, y: midY - 1.0 - rH, width: barW, height: rH)
+                        context.fill(Path(roundedRect: rect, cornerRadius: 1.1), with: readGrad)
+                    }
+                    if wH > 0 {
+                        let rect = CGRect(x: x, y: midY + 1.0, width: barW, height: wH)
+                        context.fill(Path(roundedRect: rect, cornerRadius: 1.1), with: writeGrad)
+                    }
+                }
+            }
+        }
+        .frame(height: height)
+    }
+}
+
 // MARK: - GPU-Accelerated U-Tube Liquid Ring Layer (CoreAnimation CAShapeLayer + CASpringAnimation)
 
 private final class LiquidRingNSView: NSView {
