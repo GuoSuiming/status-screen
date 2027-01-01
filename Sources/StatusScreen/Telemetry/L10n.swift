@@ -31,6 +31,7 @@ public enum L10n {
     static var menuOpenCPUGPU: String { t("打开 CPU & GPU", "Open CPU & GPU") }
     static var menuOpenMemory: String { t("打开内存", "Open Memory") }
     static var menuOpenDisks: String { t("打开硬盘", "Open Disks") }
+    static var menuToggleDiskBar: String { t("菜单栏显示硬盘读写 (R/W)", "Show Disk R/W in Menu Bar") }
     static var menuPinWindow: String { t("固定为置顶悬浮窗", "Pin as Floating Window") }
     static var menuClosePinWindow: String { t("关闭置顶悬浮窗", "Close Floating Window") }
     static var menuQuit: String { t("退出 StatusScreen", "Quit StatusScreen") }
@@ -91,6 +92,7 @@ public enum L10n {
           "When closed, only visible menu bar metrics are sampled on Efficiency cores. Process & disk scans pause automatically, and sleep halts polling completely.")
     }
     static var settingsTempUnit: String { t("温度单位", "Temperature Unit") }
+    static var settingsShowDiskTab: String { t("详情面板显示「硬盘」页", "Show Disks Tab in Popover") }
     static var settingsLaunchAtLogin: String { t("登录 macOS 时自动启动", "Launch at Login") }
     static var settingsQuit: String { t("退出应用", "Quit") }
 

@@ -142,7 +142,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         if let evt = event, !hitZones.isEmpty {
             let localPt = sender.convert(evt.locationInWindow, from: nil)
             if let matched = hitZones.first(where: { $0.range.contains(localPt.x) }) {
-                let desiredTab = matched.tab
+                let desiredTab: DashboardTab = (matched.tab == .disks && !monitor.settings.showDiskTab) ? .cpuGpu : matched.tab
                 if popover.isShown && uiState.selectedTab != desiredTab {
                     withAnimation(IStatTheme.tabSpring) {
                         uiState.showingSettings = false
@@ -230,9 +230,18 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         memItem.target = self
         menu.addItem(memItem)
 
-        let diskItem = NSMenuItem(title: L10n.menuOpenDisks, action: #selector(menuOpenDisks), keyEquivalent: "")
-        diskItem.target = self
-        menu.addItem(diskItem)
+        if monitor.settings.showDiskTab {
+            let diskItem = NSMenuItem(title: L10n.menuOpenDisks, action: #selector(menuOpenDisks), keyEquivalent: "")
+            diskItem.target = self
+            menu.addItem(diskItem)
+        }
+
+        menu.addItem(.separator())
+
+        let diskBarToggle = NSMenuItem(title: L10n.menuToggleDiskBar, action: #selector(menuToggleDiskBar), keyEquivalent: "")
+        diskBarToggle.target = self
+        diskBarToggle.state = monitor.settings.showDisk ? .on : .off
+        menu.addItem(diskBarToggle)
 
         let pinTitle = (floatingWindow?.isVisible == true) ? L10n.menuClosePinWindow : L10n.menuPinWindow
         let pinItem = NSMenuItem(title: pinTitle, action: #selector(menuTogglePin), keyEquivalent: "p")
@@ -260,6 +269,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSWindowDelegate {
 
     @objc private func menuOpenDisks() {
         openTab(.disks)
+    }
+
+    @objc private func menuToggleDiskBar() {
+        monitor.settings.showDisk.toggle()
     }
 
     private func openTab(_ tab: DashboardTab) {

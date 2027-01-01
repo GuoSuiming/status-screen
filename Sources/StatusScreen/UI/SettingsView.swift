@@ -82,6 +82,12 @@ struct SettingsView: View {
                     .frame(width: 100)
                 }
 
+                Toggle(L10n.settingsShowDiskTab, isOn: $settings.showDiskTab)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(IStatTheme.textPrimary)
+
                 Toggle(L10n.settingsLaunchAtLogin, isOn: $settings.launchAtLogin)
                     .toggleStyle(.switch)
                     .controlSize(.small)

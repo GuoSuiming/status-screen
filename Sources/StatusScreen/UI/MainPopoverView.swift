@@ -32,6 +32,10 @@ struct MainPopoverView: View {
 
     @Namespace private var tabPillNamespace
 
+    private var visibleTabs: [DashboardTab] {
+        settings.showDiskTab ? [.cpuGpu, .memory, .disks] : [.cpuGpu, .memory]
+    }
+
     private func slideOffset(for tab: DashboardTab) -> CGFloat {
         if uiState.showingSettings { return 0 }
         let delta = tab.rawValue - uiState.selectedTab.rawValue
@@ -40,10 +44,10 @@ struct MainPopoverView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Apple-Style Sliding 3-Tab Segmented Header (CPU & GPU | Memory | Disks)
+            // Apple-Style Sliding Segmented Header (CPU & GPU | Memory | [Disks])
             HStack(spacing: 6) {
                 HStack(spacing: 2) {
-                    ForEach(DashboardTab.allCases) { tab in
+                    ForEach(visibleTabs) { tab in
                         let isSelected = !uiState.showingSettings && uiState.selectedTab == tab
                         Button {
                             withAnimation(IStatTheme.tabSpring) {
@@ -132,14 +136,16 @@ struct MainPopoverView: View {
                 .offset(x: slideOffset(for: .memory))
                 .allowsHitTesting(!uiState.showingSettings && uiState.selectedTab == .memory)
 
-                ScrollView(.vertical, showsIndicators: false) {
-                    DiskPanelView(monitor: monitor)
-                        .padding(.horizontal, 11)
-                        .padding(.bottom, 11)
+                if settings.showDiskTab {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        DiskPanelView(monitor: monitor)
+                            .padding(.horizontal, 11)
+                            .padding(.bottom, 11)
+                    }
+                    .opacity(!uiState.showingSettings && uiState.selectedTab == .disks ? 1 : 0)
+                    .offset(x: slideOffset(for: .disks))
+                    .allowsHitTesting(!uiState.showingSettings && uiState.selectedTab == .disks)
                 }
-                .opacity(!uiState.showingSettings && uiState.selectedTab == .disks ? 1 : 0)
-                .offset(x: slideOffset(for: .disks))
-                .allowsHitTesting(!uiState.showingSettings && uiState.selectedTab == .disks)
 
                 if uiState.showingSettings {
                     ScrollView(.vertical, showsIndicators: false) {
@@ -156,6 +162,11 @@ struct MainPopoverView: View {
             }
             .animation(IStatTheme.tabSpring, value: uiState.selectedTab)
             .animation(IStatTheme.tabSpring, value: uiState.showingSettings)
+        }
+        .onChange(of: settings.showDiskTab) { _, enabled in
+            if !enabled && uiState.selectedTab == .disks {
+                uiState.selectedTab = .cpuGpu
+            }
         }
         .frame(width: 324, height: 560)
         .background {

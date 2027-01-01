@@ -11,6 +11,7 @@ public final class MonitorSettings: ObservableObject {
     @Published public var showGPU: Bool { didSet { save() } }
     @Published public var showMemory: Bool { didSet { save() } }
     @Published public var showDisk: Bool { didSet { save() } }
+    @Published public var showDiskTab: Bool { didSet { save() } }
     @Published public var showTemperature: Bool { didSet { save() } }
     @Published public var useFahrenheit: Bool { didSet { save() } }
     @Published public var refreshInterval: Double { didSet { save(); onIntervalChanged?() } }
@@ -28,6 +29,7 @@ public final class MonitorSettings: ObservableObject {
             "ss.showGPU": true,
             "ss.showMemory": true,
             "ss.showDiskIO": true,
+            "ss.showDiskTab": true,
             "ss.showTemperature": true,
             "ss.useFahrenheit": false,
             "ss.refreshInterval": 2.0,
@@ -39,6 +41,7 @@ public final class MonitorSettings: ObservableObject {
         self.showGPU = defaults.bool(forKey: "ss.showGPU")
         self.showMemory = defaults.bool(forKey: "ss.showMemory")
         self.showDisk = defaults.bool(forKey: "ss.showDiskIO")
+        self.showDiskTab = defaults.bool(forKey: "ss.showDiskTab")
         self.showTemperature = defaults.bool(forKey: "ss.showTemperature")
         self.useFahrenheit = defaults.bool(forKey: "ss.useFahrenheit")
         let interval = defaults.double(forKey: "ss.refreshInterval")
@@ -52,6 +55,7 @@ public final class MonitorSettings: ObservableObject {
         defaults.set(showGPU, forKey: "ss.showGPU")
         defaults.set(showMemory, forKey: "ss.showMemory")
         defaults.set(showDisk, forKey: "ss.showDiskIO")
+        defaults.set(showDiskTab, forKey: "ss.showDiskTab")
         defaults.set(showTemperature, forKey: "ss.showTemperature")
         defaults.set(useFahrenheit, forKey: "ss.useFahrenheit")
         defaults.set(refreshInterval, forKey: "ss.refreshInterval")
@@ -102,6 +106,7 @@ private struct SamplingPlan: Sendable {
     let needGPU: Bool
     let needTemp: Bool
     let needMemory: Bool
+    let needDiskFull: Bool
     let needDiskQuick: Bool
 }
 
@@ -142,7 +147,7 @@ private final class BackgroundTelemetrySampler: @unchecked Sendable {
             let mem = plan.needMemory ? self.memoryCollector.collect() : nil
 
             let disk: DiskMetrics?
-            if plan.fullDetail {
+            if plan.needDiskFull {
                 disk = self.diskCollector.collect()
             } else if plan.needDiskQuick {
                 disk = self.diskCollector.collectQuickIO()
@@ -335,7 +340,8 @@ public final class SystemMonitor: ObservableObject {
             needGPU: full || settings.showGPU,
             needTemp: full || settings.showTemperature,
             needMemory: full || settings.showMemory,
-            needDiskQuick: !full && settings.showDisk
+            needDiskFull: full && settings.showDiskTab,
+            needDiskQuick: (!full || !settings.showDiskTab) && settings.showDisk
         )
     }
 
